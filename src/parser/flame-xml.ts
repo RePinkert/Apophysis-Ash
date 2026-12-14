@@ -1,18 +1,23 @@
 import { XMLParser } from 'fast-xml-parser'
 import type { Flame, XForm, Palette, ExportCompatibility } from '../types/flame'
-import { UNSUPPORTED_VARIATIONS, PLUGIN_VARIATION_NAMES, VARIATION_REQUIRED_PARAMS, PARAM_EXPORT_ALIASES, PARAM_IMPORT_ALIASES } from '../types/flame'
+import {
+  ALL_VARIATION_NAMES,
+  UNSUPPORTED_VARIATIONS,
+  PLUGIN_VARIATION_NAMES,
+  VARIATION_REQUIRED_PARAMS,
+  PARAM_EXPORT_ALIASES,
+  PARAM_IMPORT_ALIASES,
+} from '../types/flame'
 
 const XFORM_RESERVED_ATTRS = new Set([
   'weight', 'color', 'symmetry', 'coefs', 'post', 'var_type', 'opacity',
   'name', 'animate',
 ])
 
-const VARIATION_NAMES_18 = [
-  'linear', 'sinusoidal', 'spherical', 'swirl', 'horseshoe',
-  'polar', 'handkerchief', 'heart', 'disc', 'spiral',
-  'hyperbolic', 'diamond', 'ex', 'julia', 'bent',
-  'waves', 'fisheye', 'popcorn',
-]
+const KNOWN_VARIATION_NAMES = new Set<string>([
+  ...ALL_VARIATION_NAMES,
+  'ztranslate', 'circles', 'ripple', 'stripes',
+])
 
 export function parseFlameXML(xml: string): Flame[] {
   const parser = new XMLParser({
@@ -21,7 +26,7 @@ export function parseFlameXML(xml: string): Flame[] {
     isArray: (name) => name === 'flame' || name === 'xform' || name === 'finalxform',
   })
   const doc = parser.parse(xml)
-  const flames = doc?.Flames?.flame ?? doc?.flame
+  const flames = doc?.Flames?.flame ?? doc?.flames?.flame ?? doc?.flame
   if (!flames) return []
   return (Array.isArray(flames) ? flames : [flames]).map(parseSingleFlame)
 }
@@ -88,16 +93,13 @@ function parseXForm(x: Record<string, unknown>): XForm {
     const num = Number(val)
     if (isNaN(num)) continue
 
-    if (VARIATION_NAMES_18.includes(key) || isExtendedVariation(key)) {
+    if (KNOWN_VARIATION_NAMES.has(key)) {
       if (num !== 0) variations.set(key, num)
-    } else {
-      const parts = key.split('_')
-      if (parts.length >= 2) {
-        const varName = parts[0]
-        if (isKnownVariationPrefix(varName)) {
-          variationParams.set(PARAM_IMPORT_ALIASES[key] ?? key, num)
-        }
-      }
+    } else if (
+      key in PARAM_IMPORT_ALIASES ||
+      [...KNOWN_VARIATION_NAMES].some(v => key.startsWith(`${v}_`))
+    ) {
+      variationParams.set(PARAM_IMPORT_ALIASES[key] ?? key, num)
     }
   }
 
@@ -114,22 +116,6 @@ function parseXForm(x: Record<string, unknown>): XForm {
     variations,
     variationParams,
   }
-}
-
-function isExtendedVariation(name: string): boolean {
-  return ['julian', 'juliascope', 'bubble', 'pre_blur', 'noise', 'blur',
-    'gaussian_blur', 'zblur', 'ztranslate', 'post_rotate_x', 'post_rotate_y',
-    'crackle', 'cell', 'circles', 'ripple', 'split', 'stripes',
-    'wedge', 'wedge_julia', 'wedge_sph', 'bwraps', 'bwraps7',
-    'exponential', 'power', 'cosine', 'rings', 'fan',
-    'blob', 'pdj', 'perspective', 'ngon',
-    'curl', 'bipolar', 'elliptic',
-    'motion_blur', 'radial_blur',
-  ].includes(name)
-}
-
-function isKnownVariationPrefix(name: string): boolean {
-  return isExtendedVariation(name) || VARIATION_NAMES_18.includes(name)
 }
 
 function parsePaletteHex(p: unknown): Palette {

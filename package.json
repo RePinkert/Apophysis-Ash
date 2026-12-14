@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "typecheck": "vue-tsc --noEmit",
+    "test": "node --test tests/invariants.test.mjs",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
     "preview": "vite preview",
     "test-render": "node scripts/test-render.mjs",
     "test-interaction": "node scripts/test-interaction.mjs",
